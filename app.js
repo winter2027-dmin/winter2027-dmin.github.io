@@ -1,0 +1,29 @@
+
+const D=window.DATA;let cur='home';
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fs(d){const r=document.documentElement;let v=parseFloat(getComputedStyle(r).getPropertyValue('--fs'))||17;v=Math.min(24,Math.max(14,v+d));r.style.setProperty('--fs',v+'px');localStorage.setItem('w27fs',v)}
+(function(){const v=localStorage.getItem('w27fs');if(v)document.documentElement.style.setProperty('--fs',v+'px')})();
+function nav(){document.getElementById('nav').innerHTML='<button class="'+(cur==='home'?'on':'')+'" onclick="go(\'home\')">처음</button>'+D.books.map(b=>'<button class="'+(cur===b.id?'on':'')+'" onclick="go(\''+b.id+'\')">'+esc(b.short||b.title)+'</button>').join('')+'<button class="'+(cur==='status'?'on':'')+'" onclick="go(\'status\')">자료 현황</button>'}
+function go(id,ch){location.hash=id+(ch?'/'+ch:'')}
+function route(){const h=decodeURIComponent(location.hash.slice(1));const [id,ch]=h.split('/');cur=id||'home';nav();
+ const a=document.getElementById('app');
+ if(cur==='home')a.innerHTML=home();else if(cur==='status')a.innerHTML=status();else{const b=D.books.find(x=>x.id===cur);a.innerHTML=b?book(b):home()}
+ const on=document.querySelector('.booknav .on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+ if(ch){const el=document.getElementById('ch-'+ch);if(el){setTimeout(()=>el.scrollIntoView(),30);return}}scrollTo({top:0})}
+function home(){return '<div class="hero"><div class="kicker">PRE-STUDY · 원서 발제 모음</div><h1>2027 겨울학기</h1><p>Wesley D.Min Course · Asian Track</p><p>Systematic Theology · Pastoral Care and Counseling</p><div class="verse">'+esc(D.verse.t)+' <b>('+esc(D.verse.r)+')</b></div></div>'+
+ '<p style="color:var(--sub);font-size:.92em">책 버튼을 누르면 <b>책의 핵심 주제(영문·한글)</b>, <b>장별 목차</b>, 그리고 각 장마다 <b>원서 핵심 요약(원문 문장 + 한글 번역)</b>과 <b>학생 발제문 전문</b>이 순서대로 이어집니다.</p>'+
+ '<div class="grid">'+D.books.map(b=>{const got=b.chapters.filter(c=>c.papers.length).length;const tot=b.chapters.length;return '<button class="bcard" onclick="go(\''+b.id+'\')"><div class="area">'+esc(b.area)+'</div><h3>'+esc(b.title)+'</h3><div class="ko">'+esc(b.ko)+'</div><div class="meta">'+esc(b.author)+'<br>'+(b.glossary?'용어 '+tot+'개 원문 요약':(b.sched.map(s=>s[0]).join(' · ')+' 수업 · 발제 '+got+'/'+tot+'장'))+'</div></button>'}).join('')+'</div>'}
+function pairs(arr){return arr.map(s=>'<div class="pair"><div class="en">'+esc(s.en)+(s.page!=null&&s.page!==''?'<span class="pg">p. '+esc(s.page)+'</span>':'')+'</div><div class="ko2">'+esc(s.ko)+'</div></div>').join('')}
+function book(b){let h='<h2 class="bt">'+esc(b.title)+'</h2>'+(b.sub?'<div class="by">'+esc(b.sub)+'</div>':'')+'<div class="by">'+esc(b.author)+' · '+esc(b.pub)+' · <span style="color:var(--acc2)">'+esc(b.ko)+'</span></div>';
+ h+='<section class="card core"><h3>책의 핵심 주제 · Core Theme</h3><div class="pair"><div class="en coretitle">'+esc(b.core_en_title)+'</div><div class="ko2 coretitle">'+esc(b.core_ko_title)+'</div></div>'+pairs(b.core)+'</section>';
+ h+='<section class="card toc"><h3 style="margin:0 0 6px">목차</h3><ol>'+b.chapters.map(c=>'<li><span class="no">'+(b.glossary?c.no:c.no+'장')+'</span><a href="#'+b.id+'/'+c.no+'">'+esc(c.title_en)+'</a><span style="color:var(--sub);font-size:.9em">'+esc(c.title_ko)+'</span>'+(c.date?'<span class="date">'+esc(c.date)+'</span>':'')+(b.glossary?'':(c.papers.length?'<span class="chip ok">발제 '+c.papers.length+'</span>':'<span class="chip no">발제문 없음</span>'))+'</li>').join('')+'</ol></section>';
+ h+=b.chapters.map(c=>chapter(b,c)).join('');return h}
+function chapter(b,c){let h='<div class="chapter" id="ch-'+c.no+'"><div class="chhead"><div class="n">'+(b.glossary?'TERM '+c.no:'CHAPTER '+c.no)+(c.date?' · '+esc(c.date)+' 수업':'')+(c.pages?' · '+esc(c.pages):'')+'</div><h2>'+esc(c.title_en)+'</h2><div class="k">'+esc(c.title_ko)+'</div></div>';
+ h+='<section class="card"><span class="lab">원서 핵심 요약 (원문 + 번역)</span>';
+ if(c.sections&&c.sections.length)h+='<div class="secs">'+c.sections.map(s=>'<span>· '+esc(s.en)+' <i>'+esc(s.ko)+'</i></span>').join('')+'</div>';
+ h+=pairs(c.sentences)+'</section>';
+ if(!b.glossary){ if(!c.papers.length)h+='<section class="card"><span class="lab p">학생 발제문</span><div class="miss">이 장의 발제문은 받은 자료에 없습니다.'+(c.missNote?' '+esc(c.missNote):'')+'</div></section>';
+ c.papers.forEach(p=>{h+='<section class="card paper"><span class="lab p">학생 발제문 (원문 그대로)</span><div class="src"><b>출처</b> · 발제: <b>'+esc(p.who)+'</b> · '+esc(c.date||'')+' 수업 · 『'+esc(b.title)+'』 '+esc(p.chLabel)+'<br>원본 파일: '+esc(p.file)+(p.pdf?' · <a href="'+esc(p.pdf)+'" target="_blank" rel="noopener">원본 PDF 열기</a>':'')+'</div>'+(p.part?'<div class="split-note">'+esc(p.part)+'</div>':'')+p.paras.map(x=>'<p class="'+x.c+'">'+esc(x.t)+'</p>').join('')+(p.notes&&p.notes.length?'<div class="notes">각주: '+p.notes.map(esc).join(' · ')+'</div>':'')+'</section>'})}
+ return h+'</div>'}
+function status(){const s=D.status;return '<h2 class="bt">자료 현황</h2><section class="card status"><h3 style="margin-top:0">발제문이 없는 장</h3><table><tr><th>책</th><th>장</th><th>비고</th></tr>'+s.missing.map(m=>'<tr><td>'+esc(m.book)+'</td><td>'+esc(m.ch)+'</td><td>'+esc(m.note||'')+'</td></tr>').join('')+'</table></section><section class="card status"><h3 style="margin-top:0">중복이라 제외한 파일 ('+s.dups.length+'개)</h3><table><tr><th>제외한 파일</th><th>같은 내용의 파일</th></tr>'+s.dups.map(d=>'<tr><td>'+esc(d[0])+'</td><td>'+esc(d[1])+'</td></tr>').join('')+'</table></section><section class="card status"><h3 style="margin-top:0">참고</h3><p style="margin:0">'+s.notes.map(esc).join('<br>')+'</p></section>'}
+addEventListener('hashchange',route);addEventListener('scroll',()=>{const d=document.documentElement;document.getElementById('prog').style.width=(d.scrollTop/(d.scrollHeight-d.clientHeight)*100||0)+'%'});route();
